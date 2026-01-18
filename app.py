@@ -2,7 +2,7 @@ import streamlit as st
 import sqlite3
 import pandas as pd
 
-st.set_page_config(page_title="Chá de Cozinha 🎁", page_icon="🎁")
+st.set_page_config(page_title="Chá de Casa Nova", page_icon="🎁")
 
 # ------------------ BANCO ------------------
 conn = sqlite3.connect("presentes.db", check_same_thread=False)
@@ -45,7 +45,7 @@ aba = st.sidebar.selectbox(
 
 # ------------------ TELA CONVIDADOS ------------------
 if aba == "🎁 Escolher Presente":
-    st.title("🎁 Lista de Presentes - Chá de Cozinha")
+    st.title("💖 Lista de Presentes - Chá de Casa Nova | 💍 Thayla & Mateus")
 
     nome = st.text_input("Seu nome")
 
