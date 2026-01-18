@@ -1,36 +1,103 @@
 import streamlit as st
+import sqlite3
 import pandas as pd
 
-st.set_page_config(page_title="Chá de Casa Nova", page_icon="🎁")
+st.set_page_config(page_title="Chá de Cozinha 🎁", page_icon="🎁")
 
-st.title("💖 Lista de Presentes - Chá de Casa Nova | Thayla & Mateus 💍")
+# ------------------ BANCO ------------------
+conn = sqlite3.connect("presentes.db", check_same_thread=False)
+cursor = conn.cursor()
 
-# Carregar lista
-df = pd.read_csv("presentes.csv")
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS presentes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    presente TEXT UNIQUE,
+    escolhido_por TEXT
+)
+""")
+conn.commit()
 
-# Mostrar presentes disponíveis
-disponiveis = df[df["escolhido_por"].isna()]
+# ------------------ PRESENTES INICIAIS ------------------
+presentes_iniciais = [
+    "Jogo de panelas",
+    "Liquidificador",
+    "Toalhas",
+    "Jogo de pratos",
+    "Cafeteira"
+]
 
+for p in presentes_iniciais:
+    try:
+        cursor.execute(
+            "INSERT INTO presentes (presente) VALUES (?)",
+            (p,)
+        )
+    except:
+        pass
 
-if disponiveis.empty:
-    st.success("Todos os presentes já foram escolhidos 💖")
-else:
+conn.commit()
+
+# ------------------ MENU ------------------
+aba = st.sidebar.selectbox(
+    "Menu",
+    ["🎁 Escolher Presente", "🔐 Área Admin"]
+)
+
+# ------------------ TELA CONVIDADOS ------------------
+if aba == "🎁 Escolher Presente":
+    st.title("🎁 Lista de Presentes - Chá de Cozinha")
+
     nome = st.text_input("Seu nome")
 
-
-    st.subheader("Presentes disponíveis")
-
-    presente = st.selectbox(
-        "Escolha um presente",
-        disponiveis["presente"]
+    df_disp = pd.read_sql(
+        "SELECT presente FROM presentes WHERE escolhido_por IS NULL",
+        conn
     )
 
-    if st.button("Confirmar presente"):
-        if nome.strip() == "":
-            st.warning("Por favor, informe seu nome.")
-        else:
-            df.loc[df["presente"] == presente, "escolhido_por"] = nome
-            df.to_csv("presentes.csv", index=False)
+    if df_disp.empty:
+        st.success("Todos os presentes já foram escolhidos 💖")
+    else:
+        presente = st.selectbox(
+            "Escolha um presente",
+            df_disp["presente"]
+        )
 
-            st.success(f"🎉 Obrigada, {nome}! Você escolheu: **{presente}**")
-            st.rerun()
+        if st.button("Confirmar presente"):
+            if nome.strip() == "":
+                st.warning("Informe seu nome.")
+            else:
+                cursor.execute(
+                    "UPDATE presentes SET escolhido_por = ? WHERE presente = ?",
+                    (nome, presente)
+                )
+                conn.commit()
+
+                st.success(f"🎉 Obrigada, {nome}! Você escolheu: **{presente}**")
+                st.rerun()
+
+# ------------------ TELA ADMIN ------------------
+if aba == "🔐 Área Admin":
+    st.title("🔐 Área Administrativa")
+
+    senha = st.text_input("Digite a senha", type="password")
+
+    if senha == "admin123":
+        df_admin = pd.read_sql(
+            "SELECT presente, escolhido_por FROM presentes",
+            conn
+        )
+
+        st.subheader("📋 Presentes escolhidos")
+        st.dataframe(df_admin)
+
+        # Exportar Excel
+        excel = df_admin.to_excel(index=False, engine="openpyxl")
+
+        st.download_button(
+            label="📥 Baixar lista em Excel",
+            data=excel,
+            file_name="lista_presentes_cha.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+    else:
+        st.info("Acesso restrito.")
